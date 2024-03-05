@@ -3,7 +3,7 @@ import trimesh
 import pyrender
 import matplotlib.pyplot as plt
 
-fuze_trimesh = trimesh.load('ExportedMesh_SceneMesh(Clone)_24-03-05_10-46-18.obj')
+fuze_trimesh = trimesh.load('SceneMesh(Clone)_24-03-05_10-46-18.obj')
 mesh = pyrender.Mesh.from_trimesh(fuze_trimesh)
 scene = pyrender.Scene()
 scene.add(mesh)
