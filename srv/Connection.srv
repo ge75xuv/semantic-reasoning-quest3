@@ -1,0 +1,3 @@
+string IP # Request IP from the client
+---
+bool status # Return the connection status
