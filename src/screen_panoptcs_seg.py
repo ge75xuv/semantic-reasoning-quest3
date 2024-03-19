@@ -1,21 +1,14 @@
 #!/usr/bin/env python3
 
 import rospy
+from geometry_msgs.msg import PoseStamped
+
 import numpy as np
+from scipy.spatial.transform import Rotation as R
 import cv2
 from mss import mss
 from PIL import Image
-
 from detector2 import Detector2
-
-# from detectron2.utils.logger import setup_logger
-# setup_logger()
-
-# from detectron2 import model_zoo
-# from detectron2.engine import DefaultPredictor
-# from detectron2.config import get_cfg
-# from detectron2.utils.visualizer import Visualizer
-# from detectron2.data import MetadataCatalog, DatasetCatalog
 
 class ScreenSeg(Detector2):
     
@@ -28,6 +21,15 @@ class ScreenSeg(Detector2):
         self.mon = {'left': 630, 'top': 224, 'width': 718, 'height': 722}
         self.rate = rospy.Rate(10) # 10hz
     
+    def subscribe_topic(self):
+        rospy.Subscriber("pose_topic", PoseStamped, self.pose_callback)
+        rospy.spin()
+    
+    def pose_callback(self, data):
+        self.position = data.pose.position
+        self.rotation = R.from_quat([data.pose.orientation.x, data.pose.orientation.y, data.pose.orientation.z, data.pose.orientation.w])
+        self.live_screen()
+
     def live_screen(self):
         while not rospy.is_shutdown():
             with mss() as sct:
@@ -36,8 +38,6 @@ class ScreenSeg(Detector2):
                     (screenShot.width, screenShot.height), screenShot.rgb,
                 )
                 im = np.array(im)
-            # cv2.imshow('Test', im)
-            # cv2.waitKey(3)
             outputs, out = self.segment_image(im)
             cv2.imshow('Result', out.get_image()[:, :, ::-1])
             cv2.waitKey(3)
@@ -46,7 +46,7 @@ class ScreenSeg(Detector2):
 
 if __name__ == '__main__':
     instance = ScreenSeg()
-    instance.live_screen()
+    instance.subscribe_topic()
 
 
 
