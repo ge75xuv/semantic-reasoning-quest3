@@ -16,8 +16,8 @@ imgpoints = []
  
  
 # Defining the world coordinates for 3D points
-objp = np.zeros((1, CHECKERBOARD[0] * CHECKERBOARD[1], 3), np.float32)
-objp[0,:,:2] = np.mgrid[0:CHECKERBOARD[0], 0:CHECKERBOARD[1]].T.reshape(-1, 2)
+objp = np.zeros((CHECKERBOARD[0]*CHECKERBOARD[1],3), np.float32)
+objp[:,:2] = np.mgrid[0:CHECKERBOARD[0],0:CHECKERBOARD[1]].T.reshape(-1,2)
 prev_img_shape = None
  
 # Extracting path of individual image stored in a given directory
@@ -29,7 +29,7 @@ for fname in images:
     # Find the chess board corners
     # If desired number of corners are found in the image then ret = true
     ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, cv2.CALIB_CB_ADAPTIVE_THRESH + cv2.CALIB_CB_FAST_CHECK + cv2.CALIB_CB_NORMALIZE_IMAGE)
-     
+    # ret, corners = cv.findChessboardCorners(gray, (7,6), None)
     """
     If desired number of corner are detected,
     we refine the pixel coordinates and display 
