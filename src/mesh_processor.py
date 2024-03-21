@@ -38,8 +38,10 @@ class MeshProcessor(trimesh.ray.ray_pyembree.RayMeshIntersector):
         self.world_coords = np.concatenate((x, y, sz), axis=1)
     
     def ray_trace(self, origin, direction):
-        location = self.intersects_location(origin, direction, multiple_hits=False)
-        return location
+        locations, _, face_idx = self.intersects_location(origin, direction, multiple_hits=False)
+        self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 100]])
+        self.fuze_trimesh.show()
+        return locations
     
     def display(self):
         mesh = pyrender.Mesh.from_trimesh(self.fuze_trimesh)
