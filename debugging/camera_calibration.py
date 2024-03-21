@@ -6,7 +6,7 @@ import glob
 #%%
 
 # Defining the dimensions of checkerboard
-CHECKERBOARD = (6,9)
+CHECKERBOARD = (6,8)
 criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
  
 # Creating vector to store vectors of 3D points for each checkerboard image
@@ -18,18 +18,19 @@ imgpoints = []
 # Defining the world coordinates for 3D points
 objp = np.zeros((CHECKERBOARD[0]*CHECKERBOARD[1],3), np.float32)
 objp[:,:2] = np.mgrid[0:CHECKERBOARD[0],0:CHECKERBOARD[1]].T.reshape(-1,2)
-prev_img_shape = None
+objp = 50*objp
  
 # Extracting path of individual image stored in a given directory
-images = glob.glob('./images/*.jpg')
+images = glob.glob('./../cal_images/*.png')
 #%%
 for fname in images:
     img = cv2.imread(fname)
     gray = cv2.cvtColor(img,cv2.COLOR_BGR2GRAY)
     # Find the chess board corners
     # If desired number of corners are found in the image then ret = true
-    ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, cv2.CALIB_CB_ADAPTIVE_THRESH + cv2.CALIB_CB_FAST_CHECK + cv2.CALIB_CB_NORMALIZE_IMAGE)
-    # ret, corners = cv.findChessboardCorners(gray, (7,6), None)
+    # ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, cv2.CALIB_CB_ADAPTIVE_THRESH + cv2.CALIB_CB_FAST_CHECK + cv2.CALIB_CB_NORMALIZE_IMAGE)
+    ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, None)
+    print(corners)
     """
     If desired number of corner are detected,
     we refine the pixel coordinates and display 
@@ -69,3 +70,11 @@ print(rvecs)
 print("tvecs : \n")
 print(tvecs)
 #%%
+# Camera matrix : 
+
+# [[429.92844527   0.         360.74974559]
+#  [  0.         427.97185559 372.04248044]
+#  [  0.           0.           1.        ]]
+# dist : 
+
+# [[ 0.00945446 -0.03384207  0.0004372   0.00029245  0.04292016]]
