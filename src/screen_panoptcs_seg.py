@@ -26,7 +26,7 @@ class ScreenSeg(Detector2):
         rospy.spin()
     
     def pose_callback(self, data):
-        self.position = data.pose.position
+        self.t = np.array([[data.pose.position.x, data.pose.position.y, data.pose.position.z]]).T
         self.rotation = R.from_quat([data.pose.orientation.x, data.pose.orientation.y, data.pose.orientation.z, data.pose.orientation.w])
         self.live_screen()
 
