@@ -4,15 +4,15 @@ import pyrender
 import matplotlib.pyplot as plt
 
 # fuze_trimesh = trimesh.load('SceneMesh(Clone)_24-03-05_10-46-18.obj')
-fuze_trimesh = trimesh.load('GameGlobal MeshBasic(Clone)_24-03-07_15-11-03.obj')
+# fuze_trimesh = trimesh.load('GameGlobal_Mesh Basic(Clone)_24-03-22_09-52-56.obj')
+fuze_trimesh = trimesh.load('GameGlobal Mesh Basic(Clone)_24-03-22_12-32-57.obj')
 mesh = pyrender.Mesh.from_trimesh(fuze_trimesh)
 scene = pyrender.Scene()
 scene.add(mesh)
 live_scene = True
 
 if live_scene:
-    pyrender.Viewer(scene, use_raymond_lighting=True)
-
+    pyrender.Viewer(scene, use_raymond_lighting=True, show_world_axis=True, cull_faces=True)
 else:
     camera = pyrender.PerspectiveCamera(yfov=np.pi / 3.0, aspectRatio=1.0)
     s = np.sqrt(2)/2
