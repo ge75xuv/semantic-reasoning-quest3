@@ -35,19 +35,7 @@ class PoseSubscriber():
         # print(f'Direction Vector: {r.as_matrix()@self.camera_normal}\n')
         t = np.array([[data.pose.position.x, data.pose.position.y, data.pose.position.z]]).T
         im_frame = r.as_matrix()@self.coords.T + t
-        print(f'Image Frame {im_frame.T}\n')
-        time.sleep(5)
-
-    def pix2im_coords(self, pix):
-        y_ = pix[:,0] # y Pixel Coordinates
-        x_ = pix[:,1] # x Pixel Coordinates
-        x = (x_ - self.cx)/self.fx # x Image Coordinates#
-        x = np.reshape(x, (-1,1))
-        y = (y_ - self.cy)/self.fy # y Image Coordinates
-        y = np.reshape(y, (-1,1))
-        sz = np.zeros((pix.shape[0], 1))
-        world_coords = np.concatenate((x, y, sz), axis=1)
-        return world_coords
+        # print(f'Image Frame {im_frame.T}\n')
 
     def subscribe_topic(self):
         rate = rospy.Rate(0.2)

@@ -21,7 +21,8 @@ class MeshProcessor():
         self.camera_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
         self.correct_coord_origin()
         self.cam_pixel_grid()
-
+        self.change_framez2y()
+    
     def correct_coord_origin(self):
         origin = np.array([[0,0,0]])
         direction = np.array([[0,0,-1]])
@@ -51,6 +52,12 @@ class MeshProcessor():
         sz = np.zeros((pix.shape[0], 1))
         self.world_coords = np.concatenate((x, y, sz), axis=1)
     
+    def change_framez2y(self):
+        self.camera_normal = np.array([[0,1,0]]).T
+        buffer_z = self.world_coords[:,2]
+        self.world_coords[:,2] = self.world_coords[:,1]
+        self.world_coords[:,1] = buffer_z
+    
     def ray_trace(self, origin, direction):
         locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(origin, direction, multiple_hits=False)
         self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 100]])
@@ -65,7 +72,7 @@ if __name__ == '__main__':
     theta = -90
     ry = np.array([[np.cos(theta), 0., np.sin(theta)],[0., 1., 0.],[-np.sin(theta), 0., np.cos(theta)]])
     rx = np.array([[1., 0., 0.],[0., np.cos(theta), -np.sin(theta)],[0., np.sin(theta), np.cos(theta)]])
-    rot_list = [r1, rx, ry]
+    rot_list = [r1]
     t = np.zeros((3,1))
     for r in rot_list:
         camera_normal = r@instance.camera_normal
