@@ -6,6 +6,15 @@ import matplotlib.pyplot as plt
 # fuze_trimesh = trimesh.load('SceneMesh(Clone)_24-03-05_10-46-18.obj')
 fuze_trimesh = trimesh.load('GameGlobal MeshBasic(Clone)_24-03-07_15-11-03.obj')
 # fuze_trimesh = trimesh.load('GameGlobal Mesh Basic(Clone)_24-03-22_12-32-57.obj')
+
+origin = np.array([[0,0,0]])
+direction = np.array([[0,0,-1]])
+loc = fuze_trimesh.ray.intersects_location(origin, direction, multiple_hits=False)[0]
+z_offset = loc[0,2]
+t = np.eye(4)
+t[2,3] = -z_offset
+fuze_trimesh.apply_transform(t)
+
 mesh = pyrender.Mesh.from_trimesh(fuze_trimesh)
 scene = pyrender.Scene()
 scene.add(mesh)
