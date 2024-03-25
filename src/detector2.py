@@ -36,18 +36,23 @@ class Detector2():
         out = v.draw_instance_predictions(outputs["instances"].to("cpu"))
         return outputs, out
 
+    def mask2ind(self, mask):
+        y_max = mask.shape[0]
+        y, x = np.nonzero(mask)
+        y = y_max - y
+        y = np.reshape(y, (-1,1))
+        x = np.reshape(x, (-1,1))
+        pix = np.concatenate((y, x), axis=1)
+        return pix
 
 
 if __name__ == '__main__':
     setup_logger()
     im = cv2.imread('src/image_class/image/test_image.jpg')
+    # im = cv2.imread('../image/test_image.jpg')
     instance = Detector2()
     outputs, out = instance.segment_image(im)
-    if False:
-        import pdb
-        with open('src/image_class/image/outputs.txt', 'w') as f:
-            f.write(str(outputs))
-        pdb.set_trace()
-    else:
-        cv2.imshow('Result', out.get_image()[:, :, ::-1])
-        cv2.waitKey(0)
+    mask = outputs['instances'].pred_masks[0]
+    mask = mask.to('cpu').numpy()
+    cv2.imshow('Result', out.get_image()[:, :, ::-1])
+    cv2.waitKey(0)
