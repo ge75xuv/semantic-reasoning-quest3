@@ -1,31 +1,112 @@
 #!/usr/bin/env python3
 
+import time
 import numpy as np
 import trimesh
-import pyrender
 import matplotlib.pyplot as plt
+from scipy.spatial.transform import Rotation as R
+import rospy
+from geometry_msgs.msg import PoseStamped
 
-class MeshProcessor(trimesh.ray.ray_pyembree.RayMeshIntersector):
+class MeshProcessor():
 
-    live_scene = True
+    image_size = (722, 718)
+    fx = 429.92844527
+    fy = 427.97185559
+    cx = 360.74974559
+    cy = 372.04248044
+
+    start_cam_normal = None
+    start_frame_pose = None # N x 3 => x,y,z
 
     def __init__(self):
         self.fuze_trimesh = trimesh.load('src/image_class/src/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
-        self.scene = self.fuze_trimesh.scene()
-        print(self.scene.has_camera)
-        # super().__init__(self.fuze_trimesh, scale_to_box=False)
-
-    def new_camera(self, origin, direction):
-        camera1 = self.scene.set_camera([0,0,0], -2)
-        camera1.focal = [360, 372]
-        camera1.resolution = [720, 720]
-        location = camera1.to_rays()
-        return location
+        # self.fuze_trimesh = trimesh.load('src/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
+        self.fuze_trimesh.use_embree = True
+        self.start_cam_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
+        self.correct_coord_origin()
+        self.cam_pixel_grid()
+        rospy.init_node('debug_listener')
     
+    def correct_coord_origin(self):
+        origin = np.array([[0,0,0]])
+        direction = np.array([[0,0,-1]])
+        loc = self.fuze_trimesh.ray.intersects_location(origin, direction, multiple_hits=False)[0]
+        z_offset = loc[0,2]
+        t = np.eye(4)
+        t[2,3] = -z_offset
+        self.fuze_trimesh.apply_transform(t)
+
+    def cam_pixel_grid(self):
+        sy = np.arange(0,self.image_size[0])
+        # sy = -sy + self.image_size[0] - 1 # Pixel coordinate origin is changed from top left to bottom left
+        sx = np.arange(0,self.image_size[1])
+        ygrid, xgrid = np.meshgrid(sy,sx)
+        pix = np.reshape(ygrid, (-1,1), order='F') # Reshaping into Nx1 vector, F: col major
+        xgrid = np.reshape(xgrid, (-1,1), order='F')
+        pix = np.concatenate((pix, xgrid), axis=1)
+        self.pix2im_coords(pix)
+    
+    def pix2im_coords(self, pix):
+        y_ = pix[:,0] # y Pixel Coordinates
+        x_ = pix[:,1] # x Pixel Coordinates
+        x = (x_ - self.cx)/self.fx # x Image Coordinates
+        x = np.reshape(x, (-1,1)) # It loses dimesnion after calcualtion
+        y = (y_ - self.cy)/self.fy # y Image Coordinates
+        y = np.reshape(y, (-1,1))
+        sz = np.zeros((pix.shape[0], 1))
+        self.start_frame_pose = np.concatenate((x, y, sz), axis=1)
+    
+    def change_framez2y(self, camera_normal, world_coords_frame):
+        buffer_z = camera_normal[2,0]
+        camera_normal[2,0] = camera_normal[1,0]
+        camera_normal[1,0] = buffer_z
+
+        buffer_z = world_coords_frame[:,2]
+        world_coords_frame[:,2] = world_coords_frame[:,1]
+        world_coords_frame[:,1] = buffer_z
+        return camera_normal, world_coords_frame
+    
+    def ray_trace(self, camera_normal, world_coords_frame):
+        assert camera_normal.shape == (3,1)
+        assert world_coords_frame.shape[1] == 3
+        camera_normal, world_coords_frame = self.change_framez2y(camera_normal, world_coords_frame)
+        direction = np.tile(camera_normal.T, (world_coords_frame.shape[0], 1)) # Repeat camera normal vector N times => N x 3
+        locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
+        self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 100]])
+        return locations
+    
+    def subscribe_topics(self):
+        # rate = rospy.Rate(0.1)
+        # while not rospy.is_shutdown():
+        rospy.Subscriber("pose_topic", PoseStamped, instance.callback)
+        rospy.spin()
+    
+    def callback(self,data):
+        self.r = R.from_quat([data.pose.orientation.x, data.pose.orientation.y, data.pose.orientation.z, data.pose.orientation.w]).as_matrix()
+        self.t = np.array([[data.pose.position.x, data.pose.position.y, data.pose.position.z]]).T
+        camera_normal = self.r@instance.start_cam_normal
+        world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T # Transposed for matrix mul and transposed back
+        # loca = instance.ray_trace(camera_normal, world_coords_frame)
+        print(self.r)
+
+    def display(self):
+        self.fuze_trimesh.show()
 
 if __name__ == '__main__':
     instance = MeshProcessor()
-    origin = np.array([[0,0,0]])
-    direction = np.array([[0,0,1]])
-    a = instance.new_camera(origin, direction)
-    print(a)
+    if False:
+        r1 = np.array([[1., 0., 0.],[0., 1., 0.],[0., 0., 1.]])
+        theta = -90
+        ry = np.array([[np.cos(theta), 0., np.sin(theta)],[0., 1., 0.],[-np.sin(theta), 0., np.cos(theta)]])
+        rx = np.array([[1., 0., 0.],[0., np.cos(theta), -np.sin(theta)],[0., np.sin(theta), np.cos(theta)]])
+        rot_list = [r1]
+        t = np.zeros((3,1))
+        for r in rot_list:
+            camera_normal = r@instance.start_cam_normal
+            world_coords_frame = (r@instance.start_frame_pose.T + t).T # Transposed for matrix mul and transposed back
+            loca = instance.ray_trace(camera_normal, world_coords_frame)
+            print(loca)
+    else:
+        instance.subscribe_topics()
+    instance.display()

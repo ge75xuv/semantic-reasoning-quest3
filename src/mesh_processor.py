@@ -8,18 +8,20 @@ from pose_subscriber import PoseSubscriber
 
 class MeshProcessor():
 
-    live_scene = True
     image_size = (722, 718)
     fx = 429.92844527
     fy = 427.97185559
     cx = 360.74974559
     cy = 372.04248044
 
+    start_cam_normal = None
+    start_frame_pose = None # N x 3 => x,y,z
+
     def __init__(self):
         self.fuze_trimesh = trimesh.load('src/image_class/src/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
         # self.fuze_trimesh = trimesh.load('src/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
         self.fuze_trimesh.use_embree = True
-        self.camera_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
+        self.start_cam_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
         self.correct_coord_origin()
         self.cam_pixel_grid()
     
@@ -50,10 +52,10 @@ class MeshProcessor():
         y = (y_ - self.cy)/self.fy # y Image Coordinates
         y = np.reshape(y, (-1,1))
         sz = np.zeros((pix.shape[0], 1))
-        self.world_coords_frame = np.concatenate((x, y, sz), axis=1)
+        self.start_frame_pose = np.concatenate((x, y, sz), axis=1)
     
     def change_framez2y(self, camera_normal, world_coords_frame):
-        buffer_z = self.camera_normal[2,:]
+        buffer_z = camera_normal[2,0]
         camera_normal[2,0] = camera_normal[1,0]
         camera_normal[1,0] = buffer_z
 
@@ -81,23 +83,15 @@ if __name__ == '__main__':
         theta = -90
         ry = np.array([[np.cos(theta), 0., np.sin(theta)],[0., 1., 0.],[-np.sin(theta), 0., np.cos(theta)]])
         rx = np.array([[1., 0., 0.],[0., np.cos(theta), -np.sin(theta)],[0., np.sin(theta), np.cos(theta)]])
-        rot_list = [r1]
+        rot_list = [r1, ry, rx]
         t = np.zeros((3,1))
+        t[2,0] = 1.5
         for r in rot_list:
-            camera_normal = r@instance.camera_normal
-            world_coords_frame = (r@instance.world_coords_frame.T + t).T # Transposed for matrix mul and transposed back
+            camera_normal = r@instance.start_cam_normal
+            world_coords_frame = (r@instance.start_frame_pose.T + t).T # Transposed for matrix mul and transposed back
             loca = instance.ray_trace(camera_normal, world_coords_frame)
             print(loca)
     else:
-        import rospy
-        from geometry_msgs.msg import PoseStamped
-        
-        rate = rospy.Rate(2)
-        while not rospy.is_shutdown():
-            rospy.Subscriber("pose_topic", PoseStamped, instance.callback)
-            camera_normal = instance.r@instance.camera_normal
-            world_coords_frame = (instance.r@instance.world_coords_frame.T + instance.t).T
-            instance.ray_trace(camera_normal, world_coords_frame)
-            rate.sleep()
+        pass
     
     instance.display()
