@@ -46,7 +46,8 @@ class ScreenSeg(Detector2):
 
 if __name__ == '__main__':
     instance = ScreenSeg()
-    instance.subscribe_topic()
+    instance.live_screen()
+    # instance.subscribe_topic()
 
 
 
