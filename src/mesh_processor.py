@@ -4,8 +4,6 @@ import numpy as np
 import trimesh
 import matplotlib.pyplot as plt
 
-from pose_subscriber import PoseSubscriber
-
 class MeshProcessor():
 
     image_size = (722, 718)

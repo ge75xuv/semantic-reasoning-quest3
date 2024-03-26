@@ -12,7 +12,6 @@ def connection_response(req):
     return resp
 
 
-
 def check_connection():
     rospy.init_node('NodeConCheck')
     s = rospy.Service('CheckConnection', Connection, connection_response)
