@@ -87,7 +87,7 @@ class MeshProcessor():
         self.t = np.array([[data.pose.position.x, data.pose.position.y, data.pose.position.z]]).T
         camera_normal = self.r@instance.start_cam_normal
         world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T # Transposed for matrix mul and transposed back
-        # loca = instance.ray_trace(camera_normal, world_coords_frame)
+        loca = self.ray_trace(camera_normal, world_coords_frame)
         print(self.r)
 
     def display(self):

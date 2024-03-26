@@ -34,20 +34,22 @@ class MeshProcessor():
 
     def cam_pixel_grid(self):
         sy = np.arange(0,self.image_size[0])
-        # sy = -sy + self.image_size[0] - 1 # Pixel coordinate origin is changed from top left to bottom left
+        sy = -sy + self.image_size[0] - 1 # Pixel coordinate origin is changed from top left to bottom left
         sx = np.arange(0,self.image_size[1])
         ygrid, xgrid = np.meshgrid(sy,sx)
-        pix = np.reshape(ygrid, (-1,1), order='F') # Reshaping into Nx1 vector, F: col major
-        xgrid = np.reshape(xgrid, (-1,1), order='F')
-        pix = np.concatenate((pix, xgrid), axis=1)
+        pix_y = np.reshape(ygrid, (-1,1), order='F') # Reshaping into Nx1 vector, F: col major
+        pix_x = np.reshape(xgrid, (-1,1), order='F')
+        pix = np.concatenate((pix_y, pix_x), axis=1)
         self.pix2im_coords(pix)
     
     def pix2im_coords(self, pix):
         y_ = pix[:,0] # y Pixel Coordinates
         x_ = pix[:,1] # x Pixel Coordinates
-        x = (x_ - self.cx)/self.fx # x Image Coordinates#
+        x = (x_ - self.cx)/self.fx # x Image Coordinates in mm
+        # x = x/1000 # Even though it is in mm, it will be excepted as m in the future therefore divide by 1000
         x = np.reshape(x, (-1,1))
-        y = (y_ - self.cy)/self.fy # y Image Coordinates
+        y = (y_ - self.cy)/self.fy # y Image Coordinates in mm
+        # y = y/1000
         y = np.reshape(y, (-1,1))
         sz = np.zeros((pix.shape[0], 1))
         self.start_frame_pose = np.concatenate((x, y, sz), axis=1)
@@ -76,6 +78,7 @@ class MeshProcessor():
 
 if __name__ == '__main__':
     instance = MeshProcessor()
+    print(instance.start_frame_pose)
     if True:
         r1 = np.array([[1., 0., 0.],[0., 1., 0.],[0., 0., 1.]])
         theta = -90

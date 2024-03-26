@@ -1,3 +1,4 @@
+#%%
 #!/usr/bin/env python3
 
 import detectron2
@@ -12,7 +13,7 @@ from detectron2.engine import DefaultPredictor
 from detectron2.config import get_cfg
 from detectron2.utils.visualizer import Visualizer
 from detectron2.data import MetadataCatalog, DatasetCatalog
-
+#%%
 class Detector2():
 
     # cfg = None
@@ -45,14 +46,23 @@ class Detector2():
         pix = np.concatenate((y, x), axis=1)
         return pix
 
-
+    def mask2vert(self, masks):
+        height = masks.shape[1] * masks.shape[2]
+        width = masks.shape[0]
+        vertices = np.zeros((height, width), dtype=bool)
+        for i, mask in enumerate(masks):
+            vertices[:,i] = np.reshape(mask, (-1), order='F')
+        return vertices
+#%%
 if __name__ == '__main__':
     setup_logger()
-    im = cv2.imread('src/image_class/image/test_image.jpg')
-    # im = cv2.imread('../image/test_image.jpg')
+    # im = cv2.imread('src/image_class/image/test_image.jpg')
+    im = cv2.imread('../image/test_image.jpg')
     instance = Detector2()
     outputs, out = instance.segment_image(im)
-    mask = outputs['instances'].pred_masks[0]
-    mask = mask.to('cpu').numpy()
-    cv2.imshow('Result', out.get_image()[:, :, ::-1])
-    cv2.waitKey(0)
+    masks = outputs['instances'].pred_masks
+    masks = masks.to('cpu').numpy()
+    vertices = instance.mask2vert(masks)
+    # cv2.imshow('Result', out.get_image()[:, :, ::-1])
+    # cv2.waitKey(0)
+# %%
