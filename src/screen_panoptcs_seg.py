@@ -35,11 +35,13 @@ class ScreenSeg(Detector2, MeshProcessor):
         # Receive Responces
         self.position = pose_response.position
         self.orientation = pose_response.orientation
+        self.orientation2rotation()
         self.image = self.bridge.imgmsg_to_cv2(screen_response.data)[:,:,:-1] # Get rid of the 4th channel
 
     def orientation2rotation(self):
         self.t = np.array([self.position]).T
         self.r = R.from_quat(self.orientation).as_matrix()
+        print(self.r)
     
     def frame_pos_rot(self):
         camera_normal = self.r@instance.start_cam_normal
@@ -49,7 +51,6 @@ class ScreenSeg(Detector2, MeshProcessor):
     def main(self):
         while not rospy.is_shutdown():
             self.get_service_response()
-            self.orientation2rotation()
             outputs, out = self.segment_image(self.image)
             cv2.imshow('Result', out.get_image()[:, :, ::-1])
             cv2.waitKey(2)

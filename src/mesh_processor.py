@@ -11,13 +11,16 @@ class MeshProcessor():
     fy = 427.97185559
     cx = 360.74974559
     cy = 372.04248044
+    f = 0.001 # Assumption only
+    sx = fx/f
+    sy = fy/f
 
     start_cam_normal = None
     start_frame_pose = None # N x 3 => x,y,z
 
     def __init__(self):
-        self.fuze_trimesh = trimesh.load('src/image_class/src/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
-        # self.fuze_trimesh = trimesh.load('src/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
+        self.fuze_trimesh = trimesh.load('src/image_class/mesh/GameGlobal Mesh Basic(Clone)_24-03-22_12-32-57.obj')
+        # self.fuze_trimesh = trimesh.load('mesh/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
         self.fuze_trimesh.use_embree = True
         self.start_cam_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
         self.correct_coord_origin()
@@ -45,11 +48,11 @@ class MeshProcessor():
     def pix2im_coords(self, pix):
         y_ = pix[:,0] # y Pixel Coordinates
         x_ = pix[:,1] # x Pixel Coordinates
-        x = (x_ - self.cx)/self.fx # x Image Coordinates in mm
-        # x = x/1000 # Even though it is in mm, it will be excepted as m in the future therefore divide by 1000
+        x = (x_ - self.cx)/self.fx # x Normalized Image Coordinates X/Z
+        # x = x*self.f # Conversion from Normalized to Real Image Coordinates
         x = np.reshape(x, (-1,1))
-        y = (y_ - self.cy)/self.fy # y Image Coordinates in mm
-        # y = y/1000
+        y = (y_ - self.cy)/self.fy # y Normalized Image Coordinates in Y/Z
+        # y = y*self.f # Conversion from Normalized to Real Image Coordinates
         y = np.reshape(y, (-1,1))
         sz = np.zeros((pix.shape[0], 1))
         self.start_frame_pose = np.concatenate((x, y, sz), axis=1)

@@ -12,21 +12,24 @@ class PoseSubscriberServer():
 
     orientation = None
     position = None
+    oculus_simulation = True
     unity_connect = False
 
     def __init__(self):
         rospy.init_node('pose_listener_server')
 
     def callback(self, data):
-        # print(f'Position: {data.pose.position}\n')
-        # print(f'Rotation: {data.pose.orientation}\n')
         self.unity_connect = True
-        self.orientation = [data.pose.orientation.x, data.pose.orientation.y, data.pose.orientation.z, data.pose.orientation.w]
-        self.position = [data.pose.position.x, data.pose.position.y, data.pose.position.z]
+        if self.oculus_simulation:
+            self.orientation = [-data.pose.orientation.x, -data.pose.orientation.y, data.pose.orientation.z, data.pose.orientation.w]
+            self.position = [data.pose.position.x, data.pose.position.y, -data.pose.position.z]
+        else:
+            self.orientation = [data.pose.orientation.x, data.pose.orientation.y, data.pose.orientation.z, data.pose.orientation.w]
+            self.position = [data.pose.position.x, data.pose.position.y, data.pose.position.z]
         self.r = R.from_quat(self.orientation)
         print(f'Rot Mat: {self.r.as_matrix()}\n')
-        # print(f'Direction Vector: {r.as_matrix()@self.camera_normal}\n')
         self.t = np.array([self.position]).T
+        print(self.t)
 
     def pose_response(self,req):
         if req.request and self.unity_connect:
