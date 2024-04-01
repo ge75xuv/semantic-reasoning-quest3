@@ -46,13 +46,13 @@ class Detector2():
         pix = np.concatenate((y, x), axis=1)
         return pix
 
-    def mask2vert(self, masks):
+    def mask2ind(self, masks):
         height = masks.shape[1] * masks.shape[2]
         width = masks.shape[0]
-        vertices = np.zeros((height, width), dtype=bool)
+        ind_masks = np.zeros((height, width), dtype=bool)
         for i, mask in enumerate(masks):
-            vertices[:,i] = np.reshape(mask, (-1), order='F')
-        return vertices
+            ind_masks[:,i] = np.reshape(mask, (-1), order='F')
+        return ind_masks
 #%%
 if __name__ == '__main__':
     setup_logger()
@@ -62,7 +62,7 @@ if __name__ == '__main__':
     outputs, out = instance.segment_image(im)
     masks = outputs['instances'].pred_masks
     masks = masks.to('cpu').numpy()
-    vertices = instance.mask2vert(masks)
+    ind_masks = instance.mask2ind(masks)
     # cv2.imshow('Result', out.get_image()[:, :, ::-1])
     # cv2.waitKey(0)
 # %%

@@ -7,6 +7,8 @@ import matplotlib.pyplot as plt
 class MeshProcessor():
 
     image_size = (722, 718)
+    projection_types = ['Orthogonal', 'Perspective']
+    projection = projection_types[1]
     fx = 429.92844527
     fy = 427.97185559
     cx = 360.74974559
@@ -49,31 +51,43 @@ class MeshProcessor():
         y_ = pix[:,0] # y Pixel Coordinates
         x_ = pix[:,1] # x Pixel Coordinates
         x = (x_ - self.cx)/self.fx # x Normalized Image Coordinates X/Z
-        # x = x*self.f # Conversion from Normalized to Real Image Coordinates
-        x = np.reshape(x, (-1,1))
         y = (y_ - self.cy)/self.fy # y Normalized Image Coordinates in Y/Z
-        # y = y*self.f # Conversion from Normalized to Real Image Coordinates
+        if self.projection == 'Perspective':
+            x = x*self.f # Conversion from Normalized to Real Image Coordinates
+            y = y*self.f # Conversion from Normalized to Real Image Coordinates
+        x = np.reshape(x, (-1,1))
         y = np.reshape(y, (-1,1))
         sz = np.zeros((pix.shape[0], 1))
         self.start_frame_pose = np.concatenate((x, y, sz), axis=1)
+        self.calc_pixel_normals()
     
-    def change_framez2y(self, camera_normal, world_coords_frame):
-        buffer_z = camera_normal[2,0]
-        camera_normal[2,0] = camera_normal[1,0]
-        camera_normal[1,0] = buffer_z
+    def calc_pixel_normals(self):
+        if self.projection == 'Perspective':
+            self.pixel_normals = self.start_frame_pose.copy('C')
+            self.pixel_normals[:,2] = self.f
+            sum = np.sqrt((self.pixel_normals * self.pixel_normals).sum(axis=1))
+            self.pixel_normals = self.pixel_normals/sum[:,None] # To normalize the vectors
 
-        buffer_z = world_coords_frame[:,2]
-        world_coords_frame[:,2] = world_coords_frame[:,1]
-        world_coords_frame[:,1] = buffer_z
-        return camera_normal, world_coords_frame
+    def change_axisz2y(self, point_matrix):
+        if point_matrix.shape == (3,1):
+            point_matrix[[1,2],:] = point_matrix[[2,1],:]
+            point_matrix = np.tile(point_matrix.T, (self.start_frame_pose.shape[0], 1)) # Repeat camera normal vector N times => N x 3
+        else:
+            point_matrix[:, [1,2]] = point_matrix[:, [2,1]] # Advanced slicing, beware numpy does soft copy normally
+        return point_matrix
     
-    def ray_trace(self, camera_normal, world_coords_frame):
-        assert camera_normal.shape == (3,1)
-        assert world_coords_frame.shape[1] == 3
-        camera_normal, world_coords_frame = self.change_framez2y(camera_normal, world_coords_frame)
-        direction = np.tile(camera_normal.T, (world_coords_frame.shape[0], 1)) # Repeat camera normal vector N times => N x 3
-        locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
-        self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 100]])
+    def ray_trace(self, world_coords_frame, direction):
+        world_coords_frame = self.change_axisz2y(world_coords_frame)
+        if direction.shape[1] == 1 and self.projection == 'Orthogonal':
+            direction = self.change_axisz2y(direction)
+            locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
+        elif direction.shape[1] == 3 and self.projection == 'Perspective':
+            direction = self.change_axisz2y(direction)
+            locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
+            self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 200]])
+        else:
+            raise TypeError
+
         return locations
     
     def display(self):
@@ -87,13 +101,14 @@ if __name__ == '__main__':
         theta = -90
         ry = np.array([[np.cos(theta), 0., np.sin(theta)],[0., 1., 0.],[-np.sin(theta), 0., np.cos(theta)]])
         rx = np.array([[1., 0., 0.],[0., np.cos(theta), -np.sin(theta)],[0., np.sin(theta), np.cos(theta)]])
-        rot_list = [r1, ry, rx]
+        rot_list = [r1]
         t = np.zeros((3,1))
-        t[2,0] = 1.5
+        t[1,0] = 1.5 # This coordinate must be according to unity so,to change height change y
         for r in rot_list:
             camera_normal = r@instance.start_cam_normal
+            direction = (r@instance.pixel_normals.T).T
             world_coords_frame = (r@instance.start_frame_pose.T + t).T # Transposed for matrix mul and transposed back
-            loca = instance.ray_trace(camera_normal, world_coords_frame)
+            loca = instance.ray_trace(world_coords_frame, direction)
             print(loca)
     else:
         pass

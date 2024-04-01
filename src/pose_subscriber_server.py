@@ -12,7 +12,7 @@ class PoseSubscriberServer():
 
     orientation = None
     position = None
-    oculus_simulation = True
+    oculus_simulation = False
     unity_connect = False
 
     def __init__(self):

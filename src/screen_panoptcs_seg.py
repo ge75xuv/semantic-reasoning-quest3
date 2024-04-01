@@ -15,7 +15,6 @@ class ScreenSeg(Detector2, MeshProcessor):
     def __init__(self):
         Detector2.__init__(self)
         MeshProcessor.__init__(self)
-        print(self.start_cam_normal)
         self.bridge = CvBridge()
         rospy.init_node('ScreenSeg')
         self.mon = {'left': 630, 'top': 224, 'width': 718, 'height': 722}
@@ -42,12 +41,7 @@ class ScreenSeg(Detector2, MeshProcessor):
         self.t = np.array([self.position]).T
         self.r = R.from_quat(self.orientation).as_matrix()
         print(self.r)
-    
-    def frame_pos_rot(self):
-        camera_normal = self.r@instance.start_cam_normal
-        world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T
 
-    
     def main(self):
         while not rospy.is_shutdown():
             self.get_service_response()
@@ -59,11 +53,16 @@ class ScreenSeg(Detector2, MeshProcessor):
             if outputs['instances'].pred_masks.shape[0] == 0:
                 continue
             else:
-                mask = outputs['instances'].pred_masks
-                mask = mask.to('cpu').numpy()
-                camera_normal = self.r@instance.start_cam_normal
-                world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T
-                self.ray_trace(camera_normal, world_coords_frame)
+                masks = outputs['instances'].pred_masks
+                masks = masks.to('cpu').numpy()
+                ind_masks = self.mask2ind(masks)
+                for i in range(ind_masks.shape[1]):
+                    ind_mask = ind_masks[:,i] # Has the shape (N,)
+                    direction = (self.r@self.pixel_normals.T).T
+                    world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T
+                    direction = direction[ind_mask]
+                    world_coords_frame = world_coords_frame[ind_mask]
+                    self.ray_trace(world_coords_frame, direction)
             self.rate.sleep()
         self.display()
 
