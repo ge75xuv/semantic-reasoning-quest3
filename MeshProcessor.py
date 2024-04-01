@@ -4,7 +4,7 @@ import pyrender
 import matplotlib.pyplot as plt
 
 # fuze_trimesh = trimesh.load('SceneMesh(Clone)_24-03-05_10-46-18.obj')
-fuze_trimesh = trimesh.load('GameGlobal MeshBasic(Clone)_24-03-07_15-11-03.obj')
+fuze_trimesh = trimesh.load('ExportedMesh_GameGlobal Mesh Basic(Clone)_24-04-01_14-43-28.obj')
 # fuze_trimesh = trimesh.load('GameGlobal Mesh Basic(Clone)_24-03-22_12-32-57.obj')
 
 origin = np.array([[0,0,0]])
