@@ -3,6 +3,7 @@
 import numpy as np
 import trimesh
 import matplotlib.pyplot as plt
+import pyrender
 
 class MeshProcessor():
 
@@ -21,7 +22,7 @@ class MeshProcessor():
     start_frame_pose = None # N x 3 => x,y,z
 
     def __init__(self):
-        self.fuze_trimesh = trimesh.load('src/image_class/mesh/GameGlobal Mesh Basic(Clone)_24-03-22_12-32-57.obj')
+        self.fuze_trimesh = trimesh.load('src/image_class/mesh/GameGlobal Mesh Basic(Clone)_24-04-01_14-43-28.obj')
         # self.fuze_trimesh = trimesh.load('mesh/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
         self.fuze_trimesh.use_embree = True
         self.start_cam_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
@@ -44,7 +45,7 @@ class MeshProcessor():
         ygrid, xgrid = np.meshgrid(sy,sx)
         pix_y = np.reshape(ygrid, (-1,1), order='F') # Reshaping into Nx1 vector, F: col major
         pix_x = np.reshape(xgrid, (-1,1), order='F')
-        pix = np.concatenate((pix_y, pix_x), axis=1)
+        pix = np.concatenate((pix_y, pix_x), axis=1) # Observe pix_y = [0,0,0,0,...,y_max].T and pix_x = [0,1,2,...,xmax,0,1,...].T
         self.pix2im_coords(pix)
     
     def pix2im_coords(self, pix):
@@ -57,7 +58,7 @@ class MeshProcessor():
             y = y*self.f # Conversion from Normalized to Real Image Coordinates
         x = np.reshape(x, (-1,1))
         y = np.reshape(y, (-1,1))
-        sz = np.zeros((pix.shape[0], 1))
+        sz = np.ones((pix.shape[0], 1)) * self.f
         self.start_frame_pose = np.concatenate((x, y, sz), axis=1)
         self.calc_pixel_normals()
     
@@ -84,24 +85,34 @@ class MeshProcessor():
         elif direction.shape[1] == 3 and self.projection == 'Perspective':
             direction = self.change_axisz2y(direction)
             locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
-            self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 200]])
+            # self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 200]])
+            v_idx = self.fuze_trimesh.faces[face_idx]
+            idx = np.reshape(v_idx, (-1), order='F')
+            self.fuze_trimesh.visual.vertex_colors[[idx]] = np.array([[255, 0, 0, 200]])
         else:
             raise TypeError
 
         return locations
     
     def display(self):
-        self.fuze_trimesh.show()
+        try: # you cannot use face colors with smooth mesh
+            mesh = pyrender.Mesh.from_trimesh(self.fuze_trimesh)
+            scene = pyrender.Scene()
+            scene.add(mesh)
+            pyrender.Viewer(scene, show_world_axis=True, use_raymond_light=True)
+            # There is a bug in the library, press l after display window opens
+        except ValueError:
+            self.fuze_trimesh.show()
+            pass
 
 if __name__ == '__main__':
     instance = MeshProcessor()
-    print(instance.start_frame_pose)
     if True:
         r1 = np.array([[1., 0., 0.],[0., 1., 0.],[0., 0., 1.]])
         theta = -90
         ry = np.array([[np.cos(theta), 0., np.sin(theta)],[0., 1., 0.],[-np.sin(theta), 0., np.cos(theta)]])
         rx = np.array([[1., 0., 0.],[0., np.cos(theta), -np.sin(theta)],[0., np.sin(theta), np.cos(theta)]])
-        rot_list = [r1]
+        rot_list = [r1, ry, rx]
         t = np.zeros((3,1))
         t[1,0] = 1.5 # This coordinate must be according to unity so,to change height change y
         for r in rot_list:

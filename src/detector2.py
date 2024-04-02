@@ -37,7 +37,7 @@ class Detector2():
         out = v.draw_instance_predictions(outputs["instances"].to("cpu"))
         return outputs, out
 
-    def mask2ind(self, mask):
+    def mask2subs(self, mask): # Not used
         y_max = mask.shape[0]
         y, x = np.nonzero(mask)
         y = y_max - y
@@ -51,7 +51,11 @@ class Detector2():
         width = masks.shape[0]
         ind_masks = np.zeros((height, width), dtype=bool)
         for i, mask in enumerate(masks):
-            ind_masks[:,i] = np.reshape(mask, (-1), order='F')
+            ind_masks[:,i] = np.reshape(mask, (-1), order='C')
+            # Mask is for masking world_coords_frame       [x0 y0 z0
+            # Observe world_coords_frame, it is row        x1 y0 z1
+            # major ordering, considering x changes first  x2 y0 z0]
+            # Therefore the order of the reshape is 'C' row major
         return ind_masks
 #%%
 if __name__ == '__main__':
