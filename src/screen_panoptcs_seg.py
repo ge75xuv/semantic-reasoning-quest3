@@ -40,7 +40,6 @@ class ScreenSeg(Detector2, MeshProcessor):
     def orientation2rotation(self):
         self.t = np.array([self.position]).T
         self.r = R.from_quat(self.orientation).as_matrix()
-        print(self.r)
 
     def main(self):
         while not rospy.is_shutdown():
@@ -53,16 +52,21 @@ class ScreenSeg(Detector2, MeshProcessor):
             if outputs['instances'].pred_masks.shape[0] == 0:
                 continue
             else:
+                pred_classes = outputs["instances"].pred_classes.tolist()
                 masks = outputs['instances'].pred_masks
                 masks = masks.to('cpu').numpy()
-                ind_masks = self.mask2ind(masks)
-                for i in range(ind_masks.shape[1]):
-                    ind_mask = ind_masks[:,i] # Has the shape (N,)
-                    direction = (self.r@self.pixel_normals.T).T
-                    world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T
-                    direction = direction[ind_mask]
-                    world_coords_frame = world_coords_frame[ind_mask]
-                    self.ray_trace(world_coords_frame, direction)
+                for i, mask in enumerate(masks):
+                    is_encoded, color = self.get_color(pred_classes, i)
+                    if not is_encoded:
+                        continue
+                    else:
+                        smaller_mask = self.mask_gradient(mask)
+                        ind_mask = self.mask2ind2(smaller_mask) # Has the shape (N,)
+                        direction = (self.r@self.pixel_normals.T).T
+                        world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T
+                        direction = direction[ind_mask]
+                        world_coords_frame = world_coords_frame[ind_mask]
+                        self.ray_trace(world_coords_frame, direction, color)
             self.rate.sleep()
         self.display()
 

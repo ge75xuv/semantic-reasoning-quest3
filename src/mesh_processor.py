@@ -14,16 +14,15 @@ class MeshProcessor():
     fy = 427.97185559
     cx = 360.74974559
     cy = 372.04248044
+    # cy = 360.74974559
     f = 0.001 # Assumption only
-    sx = fx/f
-    sy = fy/f
 
     start_cam_normal = None
     start_frame_pose = None # N x 3 => x,y,z
 
     def __init__(self):
-        self.fuze_trimesh = trimesh.load('src/image_class/mesh/GameGlobal Mesh Basic(Clone)_24-04-01_14-43-28.obj')
-        # self.fuze_trimesh = trimesh.load('mesh/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
+        self.fuze_trimesh = trimesh.load('src/image_class/mesh/BasicMesh_24-04-05_13-50-42.obj')
+        # self.fuze_trimesh = trimesh.load('../mesh/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
         self.fuze_trimesh.use_embree = True
         self.start_cam_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
         self.correct_coord_origin()
@@ -41,6 +40,7 @@ class MeshProcessor():
     def cam_pixel_grid(self):
         sy = np.arange(0,self.image_size[0])
         sy = -sy + self.image_size[0] - 1 # Pixel coordinate origin is changed from top left to bottom left
+        self.cy = -self.cy + self.image_size[0] - 1 # Principal Point changes as well, it doesnt change a lot
         sx = np.arange(0,self.image_size[1])
         ygrid, xgrid = np.meshgrid(sy,sx)
         pix_y = np.reshape(ygrid, (-1,1), order='F') # Reshaping into Nx1 vector, F: col major
@@ -70,14 +70,14 @@ class MeshProcessor():
             self.pixel_normals = self.pixel_normals/sum[:,None] # To normalize the vectors
 
     def change_axisz2y(self, point_matrix):
-        if point_matrix.shape == (3,1):
+        if point_matrix.shape == (3,1): # If orthogonal Projection
             point_matrix[[1,2],:] = point_matrix[[2,1],:]
             point_matrix = np.tile(point_matrix.T, (self.start_frame_pose.shape[0], 1)) # Repeat camera normal vector N times => N x 3
         else:
             point_matrix[:, [1,2]] = point_matrix[:, [2,1]] # Advanced slicing, beware numpy does soft copy normally
         return point_matrix
     
-    def ray_trace(self, world_coords_frame, direction):
+    def ray_trace(self, world_coords_frame, direction, color=[255, 0, 0, 200]):
         world_coords_frame = self.change_axisz2y(world_coords_frame)
         if direction.shape[1] == 1 and self.projection == 'Orthogonal':
             direction = self.change_axisz2y(direction)
@@ -88,7 +88,7 @@ class MeshProcessor():
             # self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 200]])
             v_idx = self.fuze_trimesh.faces[face_idx]
             idx = np.reshape(v_idx, (-1), order='F')
-            self.fuze_trimesh.visual.vertex_colors[[idx]] = np.array([[255, 0, 0, 200]])
+            self.fuze_trimesh.visual.vertex_colors[[idx]] = np.array([color])
         else:
             raise TypeError
 
@@ -107,6 +107,7 @@ class MeshProcessor():
 
 if __name__ == '__main__':
     instance = MeshProcessor()
+    import pdb;pdb.set_trace()
     if True:
         r1 = np.array([[1., 0., 0.],[0., 1., 0.],[0., 0., 1.]])
         theta = -90
