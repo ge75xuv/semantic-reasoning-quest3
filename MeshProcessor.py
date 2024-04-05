@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 # Android: This PC\Quest 3\Internal shared storage\Android\data\com.DefaultCompany.HelloWorld\files
 
 # fuze_trimesh = trimesh.load('SceneMesh(Clone)_24-03-05_10-46-18.obj')
-fuze_trimesh = trimesh.load('BasicMesh_24-04-03_16-11-37.obj')
+fuze_trimesh = trimesh.load('BasicMesh_24-04-05_13-50-42.obj')
 # fuze_trimesh = trimesh.load('GameGlobal Mesh Basic(Clone)_24-03-22_12-32-57.obj')
 
 origin = np.array([[0,0,0]])
