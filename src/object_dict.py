@@ -8,4 +8,5 @@ object_dict = {
     60:['dining table', [128, 0, 128, 120]], # Purple
     57:['couch', [0, 0, 255, 120]], #Blue
     13:['bench', [0, 255, 255, 120]], # Cyan
+    72:['refrigirator', [255, 192, 203, 200]], # Pink
 }

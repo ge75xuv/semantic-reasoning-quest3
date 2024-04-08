@@ -4,6 +4,7 @@ import numpy as np
 import trimesh
 import matplotlib.pyplot as plt
 import pyrender
+from sklearn.cluster import KMeans
 
 class MeshProcessor():
 
@@ -25,7 +26,7 @@ class MeshProcessor():
         # self.fuze_trimesh = trimesh.load('../mesh/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
         self.fuze_trimesh.use_embree = True
         self.start_cam_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
-        self.correct_coord_origin()
+        # self.correct_coord_origin() # If the headset tracking is on the floor
         self.cam_pixel_grid()
     
     def correct_coord_origin(self):
@@ -83,17 +84,55 @@ class MeshProcessor():
             direction = self.change_axisz2y(direction)
             locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
         elif direction.shape[1] == 3 and self.projection == 'Perspective':
+            # Ray Tracing
             direction = self.change_axisz2y(direction)
-            locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
-            # self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 200]])
+            locations, ray_idx, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=True)
+            # Full object coverage
+            face_idx = self.remove_faces_hit_after2(ray_idx, face_idx)
+            # Get vertices
             v_idx = self.fuze_trimesh.faces[face_idx]
             idx = np.reshape(v_idx, (-1), order='F')
+            vertices = self.fuze_trimesh.vertices[idx]
+            # Vertex Clustering
+            idx_msk = self.cluster_vertices(vertices)
+            idx = idx[idx_msk]
+            # Coloring
             self.fuze_trimesh.visual.vertex_colors[[idx]] = np.array([color])
         else:
             raise TypeError
 
         return locations
     
+    def remove_faces_hit_after2(self, ray_idx, face_idx):
+        # Find out the rays with multiple hits
+        unique_idx = np.unique(ray_idx, return_index=True)[1]
+        msk = np.zeros_like(ray_idx, dtype=bool)
+        msk[unique_idx] = True
+        rays_plus2_hits = ray_idx[~msk]
+        faces_hit_1 = face_idx[msk]
+        faces_hit_after1 = face_idx[~msk]
+        # Among the rays with multiple hits, find out the multiple hits and eliminate.
+        unique_idx2 = np.unique(rays_plus2_hits, return_index=True)[1],
+        msk = np.zeros_like(rays_plus2_hits, dtype=bool)
+        msk[unique_idx2] = True
+        rays_plus3_hits = rays_plus2_hits[~msk]
+        faces_hit_2 = faces_hit_after1[msk]
+        faces_hit_after2 = faces_hit_after1[~msk]
+        face_idx = np.concatenate((faces_hit_1, faces_hit_2), axis=0)
+        return face_idx
+    
+    def cluster_vertices(self, vertices):
+        data_points = vertices[:,:2]
+        kmeans = KMeans(n_clusters=2, random_state=0, n_init="auto").fit(data_points)
+        cntr0 = kmeans.cluster_centers_[0]
+        cntr1 = kmeans.cluster_centers_[1]
+        dist0 = cntr0[0] **2 + cntr0[1] **2
+        dist1 = cntr1[0] **2 + cntr1[1] **2
+        if dist0 < dist1:
+            return kmeans.labels_ == 0
+        else:
+            return kmeans.labels_ == 1
+
     def display(self):
         try: # you cannot use face colors with smooth mesh
             mesh = pyrender.Mesh.from_trimesh(self.fuze_trimesh)
@@ -103,14 +142,13 @@ class MeshProcessor():
             # There is a bug in the library, press l after display window opens
         except ValueError:
             self.fuze_trimesh.show()
-            pass
+
 
 if __name__ == '__main__':
     instance = MeshProcessor()
-    import pdb;pdb.set_trace()
     if True:
         r1 = np.array([[1., 0., 0.],[0., 1., 0.],[0., 0., 1.]])
-        theta = -90
+        theta = 90
         ry = np.array([[np.cos(theta), 0., np.sin(theta)],[0., 1., 0.],[-np.sin(theta), 0., np.cos(theta)]])
         rx = np.array([[1., 0., 0.],[0., np.cos(theta), -np.sin(theta)],[0., np.sin(theta), np.cos(theta)]])
         rot_list = [r1, ry, rx]
@@ -121,7 +159,6 @@ if __name__ == '__main__':
             direction = (r@instance.pixel_normals.T).T
             world_coords_frame = (r@instance.start_frame_pose.T + t).T # Transposed for matrix mul and transposed back
             loca = instance.ray_trace(world_coords_frame, direction)
-            print(loca)
     else:
         pass
     

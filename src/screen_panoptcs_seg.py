@@ -18,7 +18,7 @@ class ScreenSeg(Detector2, MeshProcessor):
         self.bridge = CvBridge()
         rospy.init_node('ScreenSeg')
         self.mon = {'left': 630, 'top': 224, 'width': 718, 'height': 722}
-        self.rate = rospy.Rate(10) # 10hz
+        self.rate = rospy.Rate(50) # 50hz
         rospy.wait_for_service('/pose_service')
         rospy.wait_for_service('/screen_service')
     
@@ -58,6 +58,7 @@ class ScreenSeg(Detector2, MeshProcessor):
                 for i, mask in enumerate(masks):
                     is_encoded, color = self.get_color(pred_classes, i)
                     if not is_encoded:
+                        print(f'{pred_classes[i]} is not encoded')
                         continue
                     else:
                         smaller_mask = self.mask_gradient(mask)

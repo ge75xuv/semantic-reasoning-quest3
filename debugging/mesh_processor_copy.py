@@ -3,6 +3,7 @@
 import time
 import numpy as np
 import trimesh
+import pyrender
 import matplotlib.pyplot as plt
 from scipy.spatial.transform import Rotation as R
 import rospy
@@ -19,8 +20,6 @@ class MeshProcessor():
     cx = 360.74974559
     cy = 372.04248044
     f = 0.001 # Assumption only
-    sx = fx/f
-    sy = fy/f
 
     start_cam_normal = None
     start_frame_pose = None # N x 3 => x,y,z
@@ -33,7 +32,7 @@ class MeshProcessor():
         self.correct_coord_origin()
         self.cam_pixel_grid()
         rospy.init_node('debug_listener')
-        rospy.wait_for_service('/pose_service')
+        # rospy.wait_for_service('/pose_service')
     
     def correct_coord_origin(self):
         origin = np.array([[0,0,0]])
@@ -85,19 +84,45 @@ class MeshProcessor():
     
     def ray_trace(self, world_coords_frame, direction):
         world_coords_frame = self.change_axisz2y(world_coords_frame)
-        print(world_coords_frame[:5,:])
         if direction.shape[1] == 1 and self.projection == 'Orthogonal':
             direction = self.change_axisz2y(direction)
             locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
         elif direction.shape[1] == 3 and self.projection == 'Perspective':
             direction = self.change_axisz2y(direction)
-            print(direction[:5,:])
-            locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
-            self.fuze_trimesh.visual.face_colors[face_idx] = np.array([[255, 0, 0, 200]])
+            locations, ray_idx, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=True)
+            face_idx = self.remove_faces_hit_after3(ray_idx, face_idx)
+            v_idx = self.fuze_trimesh.faces[face_idx]
+            idx = np.reshape(v_idx, (-1), order='F')
+            self.fuze_trimesh.visual.vertex_colors[[idx]] = np.array([[255, 0, 0, 200]])
         else:
             raise TypeError
 
-        return locations
+        return locations, ray_idx, face_idx
+    
+    def remove_faces_hit_after3(self, ray_idx, face_idx):
+        # Find out the rays with multiple hits
+        unique_idx = np.unique(ray_idx, return_index=True)[1]
+        msk = np.zeros_like(ray_idx, dtype=bool)
+        msk[unique_idx] = True
+        rays_plus2_hits = ray_idx[~msk]
+        faces_hit_1 = face_idx[msk]
+        faces_hit_after1 = face_idx[~msk]
+
+        # Among the rays with multiple hits, find out the multiple hits and eliminate.
+        unique_idx2 = np.unique(rays_plus2_hits, return_index=True)[1],
+        msk = np.zeros_like(rays_plus2_hits, dtype=bool)
+        msk[unique_idx2] = True
+        rays_plus3_hits = rays_plus2_hits[~msk]
+        faces_hit_2 = faces_hit_after1[msk]
+        faces_hit_after2 = faces_hit_after1[~msk]
+        print(face_idx.shape)
+        import pdb;pdb.set_trace()
+        face_idx = np.concatenate((faces_hit_1, faces_hit_2), axis=0)
+        print(face_idx.shape)
+
+        # double_hits = rays_plus2_hits[msk]
+        # faces_double_hits = faces_hit_after1[msk]
+        return face_idx
     
     def subscribe_topics(self):
         # rospy.Subscriber("pose_topic", PoseStamped, self.callback)
@@ -125,22 +150,30 @@ class MeshProcessor():
         self.ray_trace(world_coords_frame, direction)
     
     def display(self):
-        self.fuze_trimesh.show()
+        try: # you cannot use face colors with smooth mesh
+            mesh = pyrender.Mesh.from_trimesh(self.fuze_trimesh)
+            scene = pyrender.Scene()
+            scene.add(mesh)
+            pyrender.Viewer(scene, show_world_axis=True, use_raymond_light=True)
+            # There is a bug in the library, press l after display window opens
+        except ValueError:
+            self.fuze_trimesh.show()
+            pass
 
 if __name__ == '__main__':
     instance = MeshProcessor()
-    if False:
+    if True:
         r1 = np.array([[1., 0., 0.],[0., 1., 0.],[0., 0., 1.]])
         theta = -90
         ry = np.array([[np.cos(theta), 0., np.sin(theta)],[0., 1., 0.],[-np.sin(theta), 0., np.cos(theta)]])
         rx = np.array([[1., 0., 0.],[0., np.cos(theta), -np.sin(theta)],[0., np.sin(theta), np.cos(theta)]])
-        rot_list = [r1]
+        rot_list = [ry]
         t = np.zeros((3,1))
+        t[1,0] = 1.7
         for r in rot_list:
-            camera_normal = r@instance.start_cam_normal
+            camera_normal = (r@instance.pixel_normals.T).T
             world_coords_frame = (r@instance.start_frame_pose.T + t).T # Transposed for matrix mul and transposed back
-            loca = instance.ray_trace(camera_normal, world_coords_frame)
-            print(loca)
+            loca, ray_idx, face_idx = instance.ray_trace(world_coords_frame, camera_normal)
     else:
         rate = rospy.Rate(10)
         while not rospy.is_shutdown():

@@ -45,7 +45,7 @@ class Detector2():
             # Mask has to be a float beacuse gradient can have negative values.
             float_mask = np.float64(mask) # Uint8 can be a problem
             sobelx = cv2.Sobel(src=float_mask, ddepth=cv2.CV_64F, dx=1, dy=0, ksize=5) # Sobel Edge Detection on the X axis
-            sobely = cv2.Sobel(src=float_mask, ddepth=cv2.CV_64F, dx=0, dy=1, ksize=5) # Sobel Edge Detection on the X axis
+            sobely = cv2.Sobel(src=float_mask, ddepth=cv2.CV_64F, dx=0, dy=1, ksize=5) # Sobel Edge Detection on the Y axis
             # sobelx-y must be uint8 to be proccessed with bitwise operators
             sobelx = np.uint8(np.abs(sobelx))
             sobelx[sobelx>0] = 255
@@ -82,7 +82,7 @@ class Detector2():
     def get_color(self, pred_classes, idx):
         cls = pred_classes[idx]
         if cls in object_dict.keys():
-            print(object_dict[cls][0])
+            print(f'Object is a {object_dict[cls][0]}')
             return True, object_dict[cls][1]
         else:
             return False, None
