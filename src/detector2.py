@@ -38,7 +38,7 @@ class Detector2():
         out = v.draw_instance_predictions(outputs["instances"].to("cpu"))
         return outputs, out
 
-    def mask_gradient(self,mask):
+    def mask_gradient(self, mask):
         number_true_start = np.count_nonzero(np.uint8(mask))
         number_true_iteration = copy.deepcopy(number_true_start)
         while number_true_iteration > 0.5*number_true_start:
@@ -87,7 +87,7 @@ class Detector2():
         else:
             return False, None
 
-    def erode_mask(self, mask):
+    def erode_mask(self, mask): # Not used
         binary_mask = np.uint8(mask) * 255
         kernel = np.ones((3,3), np.uint8)
         eroded_mask = cv2.erode(binary_mask, kernel, iterations=2)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import rospy
+import concurrent.futures
 from cv_bridge import CvBridge
 import numpy as np
 from scipy.spatial.transform import Rotation as R
@@ -41,6 +42,20 @@ class ScreenSeg(Detector2, MeshProcessor):
         self.t = np.array([self.position]).T
         self.r = R.from_quat(self.orientation).as_matrix()
 
+    def process_mask(self, i, mask):
+        is_encoded, color = self.get_color(self.pred_classes, i)
+        if not is_encoded:
+            print(f'{self.pred_classes[i]} is not encoded')
+            return
+        else:
+            smaller_mask = self.mask_gradient(mask)
+            ind_mask = self.mask2ind2(smaller_mask) # Has the shape (N,)
+            direction = (self.r@self.pixel_normals.T).T
+            world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T
+            direction = direction[ind_mask]
+            world_coords_frame = world_coords_frame[ind_mask]
+            self.ray_trace(world_coords_frame, direction, color)
+
     def main(self):
         while not rospy.is_shutdown():
             self.get_service_response()
@@ -52,22 +67,18 @@ class ScreenSeg(Detector2, MeshProcessor):
             if outputs['instances'].pred_masks.shape[0] == 0:
                 continue
             else:
-                pred_classes = outputs["instances"].pred_classes.tolist()
+                self.pred_classes = outputs["instances"].pred_classes.tolist()
                 masks = outputs['instances'].pred_masks
                 masks = masks.to('cpu').numpy()
-                for i, mask in enumerate(masks):
-                    is_encoded, color = self.get_color(pred_classes, i)
-                    if not is_encoded:
-                        print(f'{pred_classes[i]} is not encoded')
-                        continue
-                    else:
-                        smaller_mask = self.mask_gradient(mask)
-                        ind_mask = self.mask2ind2(smaller_mask) # Has the shape (N,)
-                        direction = (self.r@self.pixel_normals.T).T
-                        world_coords_frame = (self.r@instance.start_frame_pose.T + self.t).T
-                        direction = direction[ind_mask]
-                        world_coords_frame = world_coords_frame[ind_mask]
-                        self.ray_trace(world_coords_frame, direction, color)
+                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+                    # Submit each item to the executor for parallel processing
+                    futures = [executor.submit(self.process_mask, i, mask) for i, mask in enumerate(masks)]
+                    # Wait for all futures (parallel branches) to complete
+                    print('Waiting to be collected')
+                    concurrent.futures.wait(futures)
+                    print('collected')
+                # for i, mask in enumerate(masks):
+                #     self.process_mask(i, mask)
             self.rate.sleep()
         self.display()
 

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 
+import threading
+import copy
+
 import numpy as np
 import trimesh
 import matplotlib.pyplot as plt
@@ -11,6 +14,8 @@ class MeshProcessor():
     image_size = (722, 718)
     projection_types = ['Orthogonal', 'Perspective']
     projection = projection_types[1]
+    tracking_types = ['Device', 'Floor']
+    tracking = tracking_types[0]
     fx = 429.92844527
     fy = 427.97185559
     cx = 360.74974559
@@ -23,10 +28,12 @@ class MeshProcessor():
 
     def __init__(self):
         self.fuze_trimesh = trimesh.load('src/image_class/mesh/BasicMesh_24-04-05_13-50-42.obj')
+        # self.debug_mesh = trimesh.load('src/image_class/mesh/BasicMesh_24-04-05_13-50-42.obj')
         # self.fuze_trimesh = trimesh.load('../mesh/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
         self.fuze_trimesh.use_embree = True
-        self.start_cam_normal = np.array([[0, 0, 1]]).T # vector [0; 0; 1] since z is the forwards direction.
-        # self.correct_coord_origin() # If the headset tracking is on the floor
+        self.lock = threading.Lock() # Thread lock is created for the threading in the main
+        if self.tracking == 'Floor':
+            self.correct_coord_origin() # If the headset tracking is on the floor
         self.cam_pixel_grid()
     
     def correct_coord_origin(self):
@@ -71,36 +78,29 @@ class MeshProcessor():
             self.pixel_normals = self.pixel_normals/sum[:,None] # To normalize the vectors
 
     def change_axisz2y(self, point_matrix):
-        if point_matrix.shape == (3,1): # If orthogonal Projection
-            point_matrix[[1,2],:] = point_matrix[[2,1],:]
-            point_matrix = np.tile(point_matrix.T, (self.start_frame_pose.shape[0], 1)) # Repeat camera normal vector N times => N x 3
-        else:
-            point_matrix[:, [1,2]] = point_matrix[:, [2,1]] # Advanced slicing, beware numpy does soft copy normally
+        point_matrix[:, [1,2]] = point_matrix[:, [2,1]] # Advanced slicing, beware numpy does soft copy normally
         return point_matrix
     
     def ray_trace(self, world_coords_frame, direction, color=[255, 0, 0, 200]):
         world_coords_frame = self.change_axisz2y(world_coords_frame)
-        if direction.shape[1] == 1 and self.projection == 'Orthogonal':
-            direction = self.change_axisz2y(direction)
-            locations, _, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=False)
-        elif direction.shape[1] == 3 and self.projection == 'Perspective':
-            # Ray Tracing
-            direction = self.change_axisz2y(direction)
-            locations, ray_idx, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=True)
-            # Full object coverage
-            face_idx = self.remove_faces_hit_after2(ray_idx, face_idx)
-            # Get vertices
-            v_idx = self.fuze_trimesh.faces[face_idx]
-            idx = np.reshape(v_idx, (-1), order='F')
-            vertices = self.fuze_trimesh.vertices[idx]
-            # Vertex Clustering
-            idx_msk = self.cluster_vertices(vertices)
-            idx = idx[idx_msk]
-            # Coloring
-            self.fuze_trimesh.visual.vertex_colors[[idx]] = np.array([color])
-        else:
-            raise TypeError
-
+        # Ray Tracing
+        direction = self.change_axisz2y(direction)
+        locations, ray_idx, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=True)
+        # Full object coverage
+        face_idx = self.remove_faces_hit_after2(ray_idx, face_idx)
+        # Get vertices
+        v_idx = self.fuze_trimesh.faces[face_idx]
+        idx = np.reshape(v_idx, (-1), order='F')
+        vertices = self.fuze_trimesh.vertices[idx]
+        # Vertex Clustering
+        idx_msk = self.cluster_vertices(vertices)
+        idx = idx[idx_msk]
+        # Coloring
+        with self.lock:
+            # v_idx = np.reshape(v_idx, (-1), order='F')
+            # print(f'IDX SHAPE: {idx.shape} and V_IDX SHAPE: {v_idx.shape}')
+            # self.debug_mesh.visual.vertex_colors[v_idx] = np.array([color])
+            self.fuze_trimesh.visual.vertex_colors[idx] = np.array(color)
         return locations
     
     def remove_faces_hit_after2(self, ray_idx, face_idx):
@@ -123,7 +123,7 @@ class MeshProcessor():
     
     def cluster_vertices(self, vertices):
         data_points = vertices[:,:2]
-        kmeans = KMeans(n_clusters=2, random_state=0, n_init="auto").fit(data_points)
+        kmeans = KMeans(n_clusters=2, random_state=0, n_init="auto", max_iter=300).fit(data_points)
         cntr0 = kmeans.cluster_centers_[0]
         cntr1 = kmeans.cluster_centers_[1]
         dist0 = cntr0[0] **2 + cntr0[1] **2
@@ -133,29 +133,43 @@ class MeshProcessor():
         else:
             return kmeans.labels_ == 1
 
-    def display(self):
+    def display(self, export=False):
         try: # you cannot use face colors with smooth mesh
             mesh = pyrender.Mesh.from_trimesh(self.fuze_trimesh)
             scene = pyrender.Scene()
             scene.add(mesh)
             pyrender.Viewer(scene, show_world_axis=True, use_raymond_light=True)
+            
+            # mesh2 = pyrender.Mesh.from_trimesh(self.debug_mesh)
+            # scene2 = pyrender.Scene()
+            # scene2.add(mesh2)
+            # pyrender.Viewer(scene2, show_world_axis=True, use_raymond_light=True)
             # There is a bug in the library, press l after display window opens
+            txt = input('Export y/n?')
+            if txt == 'y':
+                export = True
+            elif txt == 'n':
+                export = False
+            else:
+                print('Invalid Input!')
+            if export:
+                self.fuze_trimesh.export('src/image_class/mesh/BasicMesh_24-04-05_13-50-42_Processed.obj')
         except ValueError:
             self.fuze_trimesh.show()
 
 
 if __name__ == '__main__':
     instance = MeshProcessor()
+    import pdb;pdb.set_trace()
     if True:
         r1 = np.array([[1., 0., 0.],[0., 1., 0.],[0., 0., 1.]])
-        theta = 90
+        theta = 90 * np.pi/180
         ry = np.array([[np.cos(theta), 0., np.sin(theta)],[0., 1., 0.],[-np.sin(theta), 0., np.cos(theta)]])
         rx = np.array([[1., 0., 0.],[0., np.cos(theta), -np.sin(theta)],[0., np.sin(theta), np.cos(theta)]])
         rot_list = [r1, ry, rx]
         t = np.zeros((3,1))
         t[1,0] = 1.5 # This coordinate must be according to unity so,to change height change y
         for r in rot_list:
-            camera_normal = r@instance.start_cam_normal
             direction = (r@instance.pixel_normals.T).T
             world_coords_frame = (r@instance.start_frame_pose.T + t).T # Transposed for matrix mul and transposed back
             loca = instance.ray_trace(world_coords_frame, direction)
