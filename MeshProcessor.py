@@ -7,7 +7,8 @@ import matplotlib.pyplot as plt
 # Android: This PC\Quest 3\Internal shared storage\Android\data\com.DefaultCompany.HelloWorld\files
 
 # fuze_trimesh = trimesh.load('SceneMesh(Clone)_24-03-05_10-46-18.obj')
-fuze_trimesh = trimesh.load('BasicMesh_24-04-05_13-50-42.obj')
+mesh_str = 'BasicMesh_24-04-11_15-33-31.obj'
+fuze_trimesh = trimesh.load(mesh_str)
 # fuze_trimesh = trimesh.load('GameGlobal Mesh Basic(Clone)_24-03-22_12-32-57.obj')
 
 origin = np.array([[0,0,0]])
@@ -16,36 +17,49 @@ loc = fuze_trimesh.ray.intersects_location(origin, direction, multiple_hits=Fals
 z_offset = loc[0,2]
 t = np.eye(4)
 t[2,3] = -z_offset
-fuze_trimesh.apply_transform(t)
+# fuze_trimesh.apply_transform(t)
+# index_mask = range(2000)
+# fuze_trimesh.visual.vertex_colors[[index_mask]] = np.array([[255,0,0,200]])
 
 mesh = pyrender.Mesh.from_trimesh(fuze_trimesh)
 scene = pyrender.Scene()
 scene.add(mesh)
 live_scene = True
-
-if live_scene:
-    pyrender.Viewer(scene, use_raymond_lighting=True, show_world_axis=True, cull_faces=True)
+pyrender.Viewer(scene, use_raymond_lighting=True, show_world_axis=True, cull_faces=True)
+# fuze_trimesh.export('Copy.obj')
+txt = input('Is orientation correct y/n?')
+if txt == 'n':
+    correct_or = False
+elif txt == 'y':
+    correct_or == True
 else:
-    camera = pyrender.PerspectiveCamera(yfov=np.pi / 3.0, aspectRatio=1.0)
-    s = np.sqrt(2)/2
-    camera_pose = np.array([
-    [0.0, -s,   s,   0.3],
-    [1.0,  0.0, 0.0, 0.0],
-    [0.0,  s,   s,   0.35],
-    [0.0,  0.0, 0.0, 1.0],
-    ])
-    scene.add(camera, pose=camera_pose)
-    light = pyrender.SpotLight(color=np.ones(3), intensity=3.0,
-                            innerConeAngle=np.pi/16.0,
-                            outerConeAngle=np.pi/6.0)
-    scene.add(light, pose=camera_pose)
-    r = pyrender.OffscreenRenderer(400, 400)
-    color, depth = r.render(scene)
-    plt.figure()
-    plt.subplot(1,2,1)
-    plt.axis('off')
-    plt.imshow(color)
-    plt.subplot(1,2,2)
-    plt.axis('off')
-    plt.imshow(depth, cmap=plt.cm.gray_r)
-    plt.show()
+    input('Not a valid input')
+
+while not correct_or:
+    theta = 30 * np.pi/180
+    rz = np.array([[np.cos(theta),-np.sin(theta),0],[np.sin(theta),np.cos(theta), 0],[0,0,1]])
+    print(rz)
+    A = np.eye(4)
+    A[:3,:3] = rz
+    print(A)
+    fuze_trimesh.apply_transform(A)
+    mesh = pyrender.Mesh.from_trimesh(fuze_trimesh)
+    scene = pyrender.Scene()
+    scene.add(mesh)
+    pyrender.Viewer(scene, use_raymond_lighting=True, show_world_axis=True, cull_faces=True)
+    txt = input('Is orientation correct or do you wanna terminate y/n?')
+    if txt == 'n':
+        correct_or = False
+    elif txt == 'y':
+        correct_or = True
+        txt2 = input('Do you wanna export y/n?')
+        if txt2 == 'n':
+            break
+        elif txt == 'y':
+            print('exported')
+            fuze_trimesh.export(f'{mesh_str}Copy.obj')
+            break
+    elif txt == 'q':
+        break
+    else:
+        input('Not a valid input')
