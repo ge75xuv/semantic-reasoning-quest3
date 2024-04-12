@@ -51,7 +51,7 @@ Be careful the mon assumes to have double screen to the right.
 It runs a node subscribing to the pose topic via websockets. It gets the actual pose of the headset and advertises as a service.
 
 ## Runnig the code
-
+```
 run roscore
 run websocket (roslaunch rosbridge_server rosbridge_websocket.launch)
 
@@ -63,4 +63,5 @@ Open MyProject on Unity Editor. Using Quest Link press play button. You should s
 run pose_subscriber_server.py
 
 run screen_panoptcs_seg.py
+```
 ***
