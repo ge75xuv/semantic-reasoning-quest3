@@ -11,6 +11,8 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   rospy
   std_msgs
+  sensor_msgs
+  geometry_msgs
   message_generation
 )
 
@@ -51,13 +53,13 @@ find_package(catkin REQUIRED COMPONENTS
 add_message_files(
   FILES
   ScreenImage.msg
-  ObjectDetected.msg
 )
 
 # Generate services in the 'srv' folder
 add_service_files(
   FILES
-  Connection.srv
+  Screen.srv
+  Pose.srv
 )
 
 ## Generate actions in the 'action' folder
@@ -71,6 +73,8 @@ add_service_files(
 generate_messages(
   DEPENDENCIES
   std_msgs
+  sensor_msgs
+  geometry_msgs
 )
 
 ################################################

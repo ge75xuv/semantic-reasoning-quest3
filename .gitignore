@@ -1,0 +1,3 @@
+cal_images/*
+src/__pycache__/*
+# mesh/*Processed*.obj
