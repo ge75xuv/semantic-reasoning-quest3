@@ -2,54 +2,65 @@
 
 ## Getting Started
 
-Required libraries are under Requirements.txt, however it is easier to do:
+This a library for processing a scene mesh with the feed from meta quest 3. The main branch is designed for running everything on the ROS environment whereas the branch Tuna contains mesh adjuster which can be run on the Windows to adjust and visualize the mesh if necessary.Required libraries are under Requirements.txt, however it is easier to do:
 
 ```
-python -m pip install numpy matplotlib trimesh pyrender
+python -m pip install numpy matplotlib trimesh pyrender scikit-learn scipy cv2 'git+https://github.com/facebookresearch/detectron2.git' pyglet==1.5.28
 ```
 
-***
+## ROS Environment
 
-
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+In the project space, clone the repo as following since the project is created as a ros package
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.lrz.de/00000000014A4A54/semantic-reasoning.git
-git branch -M main
-git push -uf origin main
+mkdir src
+cd src
+git clone ...
 ```
+Install rosbridge_suite
+```
+sudo apt-get install ros-<rosdistro>-rosbridge-server
+```
+After building and sourcing the devel, package is ready to use.
 
-## Integrate with your tools
+## MeshProcessor
 
-- [ ] [Set up project integrations](https://gitlab.lrz.de/00000000014A4A54/semantic-reasoning/-/settings/integrations)
+To generate proper mesh, restart the headset and create a new scene.
 
-## Collaborate with your team
+Note: Always start scanning in one specific postion thus you can mark the pose and start the unity application in that very same posisiton. A little misalignments can cause huge projection errors.
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+After the scan, run HelloWorld.apk on the headset and press the right trigger(theoretically the most of the buttons work), the mesh is extracted as .obj file to the PC\Quest3\Android\data\com.DefaultCompany.HellowWorld\files, copy it from there and paste into the repo on the Windows side. Run the python script on the Windows side (Change the mesh name first) to see if the orientation is correct, if you can change it with the script.
 
-## Test and Deploy
+Transfer the mesh to Linux environment. I use git. Put the mesh into /image_class/mesh/ folder and give the relative path into the mesh_str in mesh_processor.py
+You can also choose to have different options such as multiple hits for rays or device tracking. Be careful, the mesh names end with *Copy.obj are rotated on Windows side to align the coordinate systems and the mesh names end with Processed.obj are already painted.
 
-Use the built-in continuous integration in GitLab.
+## ScreenSeg
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+The main function is in the screen_panoptcs_seg.py under the class ScreenSeg. It inherits Detector2 and MeshProcessor
 
+## ObjectDict
+You can change the objects you want to detect or the colors in object_dict.py. Be careful, the dictionary keys should match the numbers of detectron. See https://gist.github.com/AruniRC/7b3dadd004da04c80198557db5da4bda
+
+## ScreenServer
+
+It runs a ROS node to capture the screen and advertises as a service, you can change the frame size in it. 
+Be careful the mon assumes to have double screen to the right.
+
+## PoseSubscriberServer
+
+It runs a node subscribing to the pose topic via websockets. It gets the actual pose of the headset and advertises as a service.
+
+## Runnig the code
+
+run roscore
+run websocket (roslaunch rosbridge_server rosbridge_websocket.launch)
+
+Cast the headset to a webserver, and open the webpage on Linux.
+run screen_server.py
+The screen record window should show exactly the headset casting.
+
+Open MyProject on Unity Editor. Using Quest Link press play button. You should see the passthrough. Then recenter the coordinate system so that it aligns with the scene scanning center.
+run pose_subscriber_server.py
+
+run screen_panoptcs_seg.py
 ***
