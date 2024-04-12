@@ -53,13 +53,11 @@ find_package(catkin REQUIRED COMPONENTS
 add_message_files(
   FILES
   ScreenImage.msg
-  ObjectDetected.msg
 )
 
 # Generate services in the 'srv' folder
 add_service_files(
   FILES
-  Connection.srv
   Screen.srv
   Pose.srv
 )

@@ -93,6 +93,15 @@ class Detector2():
         eroded_mask = cv2.erode(binary_mask, kernel, iterations=2)
         eroded_mask_bool = (eroded_mask > 0)
         return eroded_mask_bool.flatten() # shape (N,)
+    
+    def print_detected_objs(self, list_of_obj):
+        objs = []
+        for obj in list_of_obj:
+            try:
+                objs.append(object_dict[obj][0])
+            except KeyError:
+                continue
+        print(f'These objects are detected: {objs}')
         
 #%%
 if __name__ == '__main__':

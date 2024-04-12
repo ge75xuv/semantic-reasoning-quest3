@@ -20,6 +20,7 @@ class ScreenSeg(Detector2, MeshProcessor):
         rospy.init_node('ScreenSeg')
         self.mon = {'left': 630, 'top': 224, 'width': 718, 'height': 722}
         self.rate = rospy.Rate(50) # 50hz
+        self.detected_obj_list = []
         rospy.wait_for_service('/pose_service')
         rospy.wait_for_service('/screen_service')
     
@@ -56,6 +57,14 @@ class ScreenSeg(Detector2, MeshProcessor):
             world_coords_frame = world_coords_frame[ind_mask]
             self.ray_trace(world_coords_frame, direction, color)
 
+    def update_detected_obj_list(self):
+        for obj in self.pred_classes:
+            if obj not in self.detected_obj_list:
+                self.detected_obj_list.append(obj)
+    
+    def print_detected_objs(self):
+        Detector2.print_detected_objs(self,self.detected_obj_list)
+
     def main(self):
         while not rospy.is_shutdown():
             self.get_service_response()
@@ -68,6 +77,7 @@ class ScreenSeg(Detector2, MeshProcessor):
                 continue
             else:
                 self.pred_classes = outputs["instances"].pred_classes.tolist()
+                self.update_detected_obj_list()
                 masks = outputs['instances'].pred_masks
                 masks = masks.to('cpu').numpy()
                 with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
@@ -81,6 +91,7 @@ class ScreenSeg(Detector2, MeshProcessor):
                 #     self.process_mask(i, mask)
             self.rate.sleep()
         self.display()
+        self.print_detected_objs()
 
 
 if __name__ == '__main__':

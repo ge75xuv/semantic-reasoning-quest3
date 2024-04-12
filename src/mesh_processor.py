@@ -16,6 +16,7 @@ class MeshProcessor():
     projection = projection_types[1]
     tracking_types = ['Device', 'Floor']
     tracking = tracking_types[0]
+    multiple_hits = True
     fx = 429.92844527
     fy = 427.97185559
     cx = 360.74974559
@@ -27,7 +28,8 @@ class MeshProcessor():
     start_frame_pose = None # N x 3 => x,y,z
 
     def __init__(self):
-        self.fuze_trimesh = trimesh.load('src/image_class/mesh/BasicMesh_24-04-05_13-50-42.obj')
+        self.mesh_str = 'src/image_class/mesh/BasicMesh_24-04-11_15-33-31Copy.obj'
+        self.fuze_trimesh = trimesh.load(self.mesh_str)
         # self.debug_mesh = trimesh.load('src/image_class/mesh/BasicMesh_24-04-05_13-50-42.obj')
         # self.fuze_trimesh = trimesh.load('../mesh/GameGlobal_MeshBasic(Clone)_24-03-07_15-11-03.obj')
         self.fuze_trimesh.use_embree = True
@@ -85,9 +87,10 @@ class MeshProcessor():
         world_coords_frame = self.change_axisz2y(world_coords_frame)
         # Ray Tracing
         direction = self.change_axisz2y(direction)
-        locations, ray_idx, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=True)
+        locations, ray_idx, face_idx = self.fuze_trimesh.ray.intersects_location(world_coords_frame, direction, multiple_hits=self.multiple_hits)
         # Full object coverage
-        face_idx = self.remove_faces_hit_after2(ray_idx, face_idx)
+        if self.multiple_hits:
+            face_idx = self.remove_faces_hit_after2(ray_idx, face_idx)
         # Get vertices
         v_idx = self.fuze_trimesh.faces[face_idx]
         idx = np.reshape(v_idx, (-1), order='F')
@@ -122,7 +125,7 @@ class MeshProcessor():
         return face_idx
     
     def cluster_vertices(self, vertices):
-        data_points = vertices[:,:2]
+        data_points = vertices[:,:2] # Keep the x and y coordinates and leave the height z
         kmeans = KMeans(n_clusters=2, random_state=0, n_init="auto", max_iter=300).fit(data_points)
         cntr0 = kmeans.cluster_centers_[0]
         cntr1 = kmeans.cluster_centers_[1]
@@ -153,7 +156,7 @@ class MeshProcessor():
             else:
                 print('Invalid Input!')
             if export:
-                self.fuze_trimesh.export('src/image_class/mesh/BasicMesh_24-04-05_13-50-42_Processed.obj')
+                self.fuze_trimesh.export(f'{self.mesh_str.split(".")[0]}Processed4.obj')
         except ValueError:
             self.fuze_trimesh.show()
 
