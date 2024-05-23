@@ -1,3 +1,6 @@
 [submodule "Hello_World"]
 	path = Hello_World
 	url = C:/Users/Tuna/Hello_World
+[submodule "My_Project"]
+	path = My_Project
+	url = C:/Users/Tuna/My_Project
